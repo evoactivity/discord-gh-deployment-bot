@@ -1,38 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { DestinationStream } from 'pino';
-import type { LogLevel } from './config.ts';
-import { createLogger } from './logger.ts';
-
-function captureStream(): { lines(): Record<string, unknown>[]; stream: DestinationStream } {
-	const chunks: string[] = [];
-	const stream = {
-		write(chunk: string) {
-			chunks.push(chunk);
-		},
-	};
-
-	const lines = () =>
-		chunks
-			.join('')
-			.split('\n')
-			.filter((line) => line !== '')
-			.map((line) => JSON.parse(line) as Record<string, unknown>);
-
-	return { lines, stream };
-}
-
-function setup(level: LogLevel = 'trace') {
-	const stdout = captureStream();
-	const stderr = captureStream();
-	const logger = createLogger(level, { stdout: stdout.stream, stderr: stderr.stream });
-
-	return { logger, stdout, stderr };
-}
+import { createTestLogger } from './test-support/logger.ts';
 
 describe('createLogger', () => {
 	it('writes one JSON object per line with a level label and ISO timestamp', () => {
-		const { logger, stdout } = setup();
+		const { logger, stdout } = createTestLogger();
 
 		logger.info({ runId: 42 }, 'Posted message');
 
@@ -45,7 +17,7 @@ describe('createLogger', () => {
 	});
 
 	it('sends levels below warn to stdout only', () => {
-		const { logger, stdout, stderr } = setup();
+		const { logger, stdout, stderr } = createTestLogger();
 
 		logger.trace('trace line');
 		logger.debug('debug line');
@@ -59,7 +31,7 @@ describe('createLogger', () => {
 	});
 
 	it('sends warn and above to stderr only', () => {
-		const { logger, stdout, stderr } = setup();
+		const { logger, stdout, stderr } = createTestLogger();
 
 		logger.warn('warn line');
 		logger.error('error line');
@@ -73,7 +45,7 @@ describe('createLogger', () => {
 	});
 
 	it('drops lines below the configured level', () => {
-		const { logger, stdout } = setup('info');
+		const { logger, stdout } = createTestLogger('info');
 
 		logger.debug('hidden');
 		logger.info('shown');
@@ -85,7 +57,7 @@ describe('createLogger', () => {
 	});
 
 	it('redacts tokens if one is passed by mistake', () => {
-		const { logger, stdout } = setup();
+		const { logger, stdout } = createTestLogger();
 
 		logger.info({
 			token: 'top-level-token',

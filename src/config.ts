@@ -11,11 +11,13 @@ export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] a
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
+export type GitHubRepo = { name: string; owner: string };
+
 export type Config = {
 	databasePath: string;
 	discordChannelId: string;
 	discordToken: string;
-	githubRepo: { name: string; owner: string };
+	githubRepo: GitHubRepo;
 	logLevel: LogLevel;
 	pollIntervalMs: number;
 };
