@@ -185,12 +185,12 @@ export function planActions(previous: TrackedDeployment | undefined, next: Track
 		return next.state === 'waiting' ? [{ kind: 'post' }] : [];
 	}
 
-	if (previous.state === next.state) {
-		return [];
-	}
-
-	// The first post may have failed, in which case there is no message to edit.
+	// The first post failed on an earlier poll, so there is no message to edit yet.
 	const update: Action = previous.messageId === null ? { kind: 'post' } : { kind: 'edit' };
+
+	if (previous.state === next.state) {
+		return previous.messageId === null ? [update] : [];
+	}
 
 	return ANNOUNCED_STATES.has(next.state) ? [update, { kind: 'announce' }] : [update];
 }

@@ -9,6 +9,7 @@
 		"lint": "oxfmt --check && oxlint --tsconfig=tsconfig.eslint.json src scripts",
 		"format": "oxfmt && oxlint --tsconfig=tsconfig.eslint.json src scripts --fix --fix-suggestions",
 		"migration:new": "node scripts/new-migration.ts",
+		"preview:messages": "node scripts/preview-messages.ts",
 		"start": "node --env-file-if-exists=.env src/index.ts",
 		"test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\""
 	},

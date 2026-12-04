@@ -319,6 +319,13 @@ describe('planActions', () => {
 		});
 	}
 
+	it('retries the first post on the next poll when it failed', () => {
+		assert.deepEqual(
+			planActions(withState('waiting', { messageId: null }), withState('waiting', { messageId: null })),
+			[{ kind: 'post' }],
+		);
+	});
+
 	it('posts instead of editing when the first post never succeeded', () => {
 		assert.deepEqual(
 			planActions(withState('waiting', { messageId: null }), withState('expired', { messageId: null })),

@@ -1,6 +1,11 @@
 import process from 'node:process';
 import { ConfigError, loadConfig, type Config } from './config.ts';
-import { createLogger } from './logger.ts';
+import { connectDiscord, DiscordSetupError, type DiscordConnection } from './discord/client.ts';
+import { createGitHubClient } from './github/client.ts';
+import { checkRepo, RepoCheckError } from './github/repo-check.ts';
+import { createLogger, type Logger } from './logger.ts';
+import { pollOnce, runPollLoop } from './poller.ts';
+import { MigrationError, openStore, type Store } from './store.ts';
 
 function readConfigOrExit(): Config {
 	try {
@@ -15,15 +20,104 @@ function readConfigOrExit(): Config {
 	}
 }
 
+/** Problems the person running the bot can fix, logged as a list instead of a stack trace. */
+function startupProblems(error: unknown): string[] | undefined {
+	if (error instanceof DiscordSetupError) {
+		return error.problems;
+	}
+
+	if (error instanceof RepoCheckError || error instanceof MigrationError) {
+		return [error.message];
+	}
+
+	return undefined;
+}
+
+async function main(config: Config, logger: Logger): Promise<void> {
+	const repo = `${config.githubRepo.owner}/${config.githubRepo.name}`;
+	let store: Store | undefined;
+	let discord: DiscordConnection | undefined;
+
+	logger.info(
+		{ repo, discordChannelId: config.discordChannelId, pollIntervalMs: config.pollIntervalMs },
+		'Starting discord-gh-deployment-bot',
+	);
+
+	try {
+		store = openStore(config.databasePath);
+		logger.info({ databasePath: config.databasePath }, 'Opened database');
+
+		for (const migration of store.migrationsApplied) {
+			logger.info({ migration }, 'Applied database migration');
+		}
+
+		const github = createGitHubClient({ logger });
+		const environments = await checkRepo(github, config.githubRepo);
+
+		if (environments.length === 0) {
+			logger.warn(
+				{ repo },
+				'No environment in this repo requires a reviewer yet. The bot will keep checking and post once one does',
+			);
+		} else {
+			logger.info(
+				{ repo, environments: environments.map((environment) => environment.name) },
+				'Watching environments that require a reviewer',
+			);
+		}
+
+		discord = await connectDiscord({ channelId: config.discordChannelId, logger, token: config.discordToken });
+		logger.info(
+			{ bot: discord.botTag, server: discord.guildName, channel: discord.channelName },
+			'Connected to Discord',
+		);
+
+		const controller = new AbortController();
+
+		for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+			process.once(signal, () => {
+				logger.info({ signal }, 'Shutting down');
+				controller.abort();
+			});
+		}
+
+		const deps = { github, logger, publisher: discord.publisher, repo: config.githubRepo, store };
+
+		await runPollLoop({
+			intervalMs: config.pollIntervalMs,
+			logger,
+			poll: async () => pollOnce(deps),
+			rateLimit: () => github.rateLimit(),
+			signal: controller.signal,
+		});
+	} catch (error) {
+		const problems = startupProblems(error);
+
+		if (problems === undefined) {
+			logger.fatal({ err: error }, 'Stopped because of an unexpected error');
+		} else {
+			logger.fatal({ problems }, 'Cannot start, fix these problems and restart the bot');
+		}
+
+		process.exitCode = 1;
+	} finally {
+		await discord?.destroy();
+		store?.close();
+		logger.info('Stopped');
+	}
+}
+
 const config = readConfigOrExit();
 const logger = createLogger(config.logLevel);
 
-logger.info(
-	{
-		repo: `${config.githubRepo.owner}/${config.githubRepo.name}`,
-		discordChannelId: config.discordChannelId,
-		pollIntervalMs: config.pollIntervalMs,
-		databasePath: config.databasePath,
-	},
-	'Configuration loaded',
-);
+process.on('unhandledRejection', (reason) => {
+	logger.fatal({ err: reason }, 'Unhandled promise rejection');
+	process.exit(1);
+});
+
+process.on('uncaughtException', (error) => {
+	logger.fatal({ err: error }, 'Uncaught exception');
+	process.exit(1);
+});
+
+await main(config, logger);
