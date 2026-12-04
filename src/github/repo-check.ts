@@ -1,7 +1,9 @@
 import { HTTPError } from 'ky';
 import { z } from 'zod';
 import type { GitHubRepo } from '../config.ts';
-import type { GitHubClient } from './client.ts';
+import type { Logger } from '../logger.ts';
+import { abortableSleep, RESET_MARGIN_MS, type Sleep } from '../sleep.ts';
+import { RateLimitedError, type GitHubClient } from './client.ts';
 
 export class RepoCheckError extends Error {
 	public constructor(message: string) {
@@ -58,4 +60,51 @@ export async function checkRepo(github: GitHubClient, repo: GitHubRepo): Promise
 	return environments
 		.filter((environment) => environment.protection_rules.some((rule) => rule.type === 'required_reviewers'))
 		.map(({ id, name }) => ({ id, name }));
+}
+
+export type RepoCheckRetryOptions = {
+	logger: Logger;
+	now?(): number;
+	/** How long to wait after a network or server error before trying again. */
+	retryDelayMs: number;
+	signal: AbortSignal;
+	sleep?: Sleep;
+};
+
+/**
+ * Runs checkRepo until GitHub gives an answer. Waits for the reset when rate limited, and retries after
+ * network or server errors, so a GitHub problem at startup does not make the container restart over and over.
+ * A RepoCheckError is thrown straight away because only a config change fixes it.
+ * Returns undefined if `signal` is aborted while waiting.
+ */
+export async function checkRepoWithRetry(
+	github: GitHubClient,
+	repo: GitHubRepo,
+	{ logger, now = Date.now, retryDelayMs, signal, sleep = abortableSleep }: RepoCheckRetryOptions,
+): Promise<GatedEnvironment[] | undefined> {
+	while (!signal.aborted) {
+		try {
+			return await checkRepo(github, repo);
+		} catch (error) {
+			if (error instanceof RepoCheckError) {
+				throw error;
+			}
+
+			let waitMs = retryDelayMs;
+
+			if (error instanceof RateLimitedError) {
+				waitMs = Math.max(0, error.resetAt.getTime() + RESET_MARGIN_MS - now());
+				logger.warn(
+					{ resetAt: error.resetAt.toISOString() },
+					'GitHub rate limit reached while checking the repo, waiting for the reset',
+				);
+			} else {
+				logger.error({ err: error, retryInMs: waitMs }, 'Could not check the repo on GitHub, will try again');
+			}
+
+			await sleep(waitMs, signal);
+		}
+	}
+
+	return undefined;
 }

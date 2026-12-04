@@ -1,4 +1,3 @@
-import { setTimeout as sleepFor } from 'node:timers/promises';
 import type { GitHubRepo } from './config.ts';
 import type { DiscordPublisher } from './discord/client.ts';
 import { announcementMessage, statusMessage } from './discord/messages.ts';
@@ -13,6 +12,7 @@ import {
 	type WorkflowRun,
 } from './github/deployments.ts';
 import type { Logger } from './logger.ts';
+import { abortableSleep, RESET_MARGIN_MS, type Sleep } from './sleep.ts';
 import type { Store } from './store.ts';
 import {
 	decideOutcome,
@@ -212,9 +212,6 @@ export async function pollOnce(deps: PollerDeps): Promise<PollSummary> {
 /** Stop polling when fewer than this many anonymous requests are left, and wait for the hourly reset. */
 export const MIN_REQUESTS_LEFT = 5;
 
-// Wait a little past GitHub's reset time so the first request after it is not refused.
-const RESET_MARGIN_MS = 5_000;
-
 export type PollLoopOptions = {
 	intervalMs: number;
 	logger: Logger;
@@ -224,18 +221,8 @@ export type PollLoopOptions = {
 	poll(): Promise<PollSummary>;
 	rateLimit(): RateLimit | undefined;
 	signal: AbortSignal;
-	sleep?(ms: number, signal: AbortSignal): Promise<void>;
+	sleep?: Sleep;
 };
-
-async function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
-	try {
-		await sleepFor(ms, undefined, { signal });
-	} catch (error) {
-		if (!signal.aborted) {
-			throw error;
-		}
-	}
-}
 
 /** Polls every `intervalMs` until `signal` is aborted. Never runs two polls at once. */
 export async function runPollLoop({

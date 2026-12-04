@@ -2,7 +2,7 @@ import process from 'node:process';
 import { ConfigError, loadConfig, type Config } from './config.ts';
 import { connectDiscord, DiscordSetupError, type DiscordConnection } from './discord/client.ts';
 import { createGitHubClient } from './github/client.ts';
-import { checkRepo, RepoCheckError } from './github/repo-check.ts';
+import { checkRepoWithRetry, RepoCheckError } from './github/repo-check.ts';
 import { createLogger, type Logger } from './logger.ts';
 import { pollOnce, runPollLoop } from './poller.ts';
 import { MigrationError, openStore, type Store } from './store.ts';
@@ -43,6 +43,15 @@ async function main(config: Config, logger: Logger): Promise<void> {
 		'Starting discord-gh-deployment-bot',
 	);
 
+	const controller = new AbortController();
+
+	for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+		process.once(signal, () => {
+			logger.info({ signal }, 'Shutting down');
+			controller.abort();
+		});
+	}
+
 	try {
 		store = openStore(config.databasePath);
 		logger.info({ databasePath: config.databasePath }, 'Opened database');
@@ -52,7 +61,16 @@ async function main(config: Config, logger: Logger): Promise<void> {
 		}
 
 		const github = createGitHubClient({ logger });
-		const environments = await checkRepo(github, config.githubRepo);
+		const environments = await checkRepoWithRetry(github, config.githubRepo, {
+			logger,
+			retryDelayMs: config.pollIntervalMs,
+			signal: controller.signal,
+		});
+
+		// Stopped while waiting for GitHub.
+		if (environments === undefined) {
+			return;
+		}
 
 		if (environments.length === 0) {
 			logger.warn(
@@ -71,15 +89,6 @@ async function main(config: Config, logger: Logger): Promise<void> {
 			{ bot: discord.botTag, server: discord.guildName, channel: discord.channelName },
 			'Connected to Discord',
 		);
-
-		const controller = new AbortController();
-
-		for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-			process.once(signal, () => {
-				logger.info({ signal }, 'Shutting down');
-				controller.abort();
-			});
-		}
 
 		const deps = { github, logger, publisher: discord.publisher, repo: config.githubRepo, store };
 
