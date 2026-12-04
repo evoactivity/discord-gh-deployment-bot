@@ -1,23 +1,29 @@
 import process from 'node:process';
-import { Client, GatewayIntentBits } from 'discord.js';
-import { loadEvents } from './util/loaders.ts';
+import { ConfigError, loadConfig, type Config } from './config.ts';
+import { createLogger } from './logger.ts';
 
-// Initialize the client
-const client = new Client({ intents: [GatewayIntentBits.Guilds] });
-
-// Load the events and commands
-const events = await loadEvents(new URL('events/', import.meta.url));
-
-// Register the event handlers
-for (const event of events) {
-	client[event.once ? 'once' : 'on'](event.name, async (...args) => {
-		try {
-			await event.execute(...args);
-		} catch (error) {
-			console.error(`Error executing event ${String(event.name)}:`, error);
+function readConfigOrExit(): Config {
+	try {
+		return loadConfig();
+	} catch (error) {
+		if (error instanceof ConfigError) {
+			createLogger('info').fatal({ problems: error.problems }, 'Configuration is invalid, exiting');
+			process.exit(1);
 		}
-	});
+
+		throw error;
+	}
 }
 
-// Login to the client
-void client.login(process.env.DISCORD_TOKEN);
+const config = readConfigOrExit();
+const logger = createLogger(config.logLevel);
+
+logger.info(
+	{
+		repo: `${config.githubRepo.owner}/${config.githubRepo.name}`,
+		discordChannelId: config.discordChannelId,
+		pollIntervalMs: config.pollIntervalMs,
+		databasePath: config.databasePath,
+	},
+	'Configuration loaded',
+);
