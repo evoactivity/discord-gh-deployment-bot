@@ -6,10 +6,11 @@
 	"type": "module",
 	"scripts": {
 		"typecheck": "tsc",
-		"lint": "oxfmt --check && oxlint --tsconfig=tsconfig.eslint.json src",
-		"format": "oxfmt && oxlint --tsconfig=tsconfig.eslint.json src --fix --fix-suggestions",
+		"lint": "oxfmt --check && oxlint --tsconfig=tsconfig.eslint.json src scripts",
+		"format": "oxfmt && oxlint --tsconfig=tsconfig.eslint.json src scripts --fix --fix-suggestions",
+		"migration:new": "node scripts/new-migration.ts",
 		"start": "node --env-file-if-exists=.env src/index.ts",
-		"test": "node --test \"src/**/*.test.ts\""
+		"test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\""
 	},
 	"dependencies": {
 		"discord.js": "^14.28.1",
