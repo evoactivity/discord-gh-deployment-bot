@@ -23,7 +23,8 @@ updates:
           - minor
           - patch
 
-  # Updates the node image tag and digest in the Dockerfile. .prototools and ci.yml must be updated to match by hand.
+  # Updates the node image tag and digest in the Dockerfile. Dependabot can't read .prototools or ci.yml, so update
+  # them on the same pull request. src/node-version.test.ts fails until all three match.
   - package-ecosystem: docker
     directory: /
     schedule:

@@ -322,7 +322,7 @@ The state list in the first migration's `CHECK` constraint must match `DEPLOYMEN
 
 The workflows reference actions by version tag, and `.github/workflows/actions.lock` pins each tag to an exact commit. After changing any `uses:` line, run `gh actions-lock` and commit the updated lockfile. CI fails if the lockfile doesn't match the workflows. The command comes from the `gh` extension [github/gh-actions-lock](https://github.com/github/gh-actions-lock).
 
-Dependabot opens weekly pull requests for actions, npm packages and the Node base image, a week after each release. When it updates the Node version in the `Dockerfile`, update `.prototools` and `node-version` in `ci.yml` to match.
+Dependabot opens weekly pull requests for actions, npm packages and the Node base image, a week after each release. When it updates the Node version in the `Dockerfile`, update `.prototools` and `node-version` in `ci.yml` to match on the same pull request. Dependabot can't read those two files, and `src/node-version.test.ts` fails until all three agree.
 
 ## License
 
