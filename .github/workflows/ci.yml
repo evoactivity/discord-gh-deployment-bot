@@ -1,15 +1,18 @@
 name: CI
 
+# Runs when a pull request is opened or pushed to. publish.yml also calls it before building an image.
 on:
   pull_request:
-  push:
-    # Pushes to main run these checks through publish.yml instead, before the image is built.
-    branches-ignore:
-      - main
   workflow_call:
 
 permissions:
   contents: read
+
+# A new push to a pull request cancels the checks still running for the previous push.
+# Checks called from publish.yml are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:

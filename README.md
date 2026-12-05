@@ -318,7 +318,7 @@ The state list in the first migration's `CHECK` constraint must match `DEPLOYMEN
 
 ### GitHub Actions
 
-`.github/workflows/ci.yml` runs lint, type checks and tests on pull requests and branch pushes. `.github/workflows/publish.yml` runs those checks on pushes to `main` and on `v*` tags, then builds `linux/amd64` and `linux/arm64` images and pushes them to `ghcr.io/evoactivity/discord-gh-deployment-bot`.
+`.github/workflows/ci.yml` runs lint, type checks, tests and the lockfile check when a pull request is opened or pushed to. A new push cancels the checks still running for the previous one. `.github/workflows/publish.yml` runs those checks on pushes to `main` and on `v*` tags, then builds `linux/amd64` and `linux/arm64` images and pushes them to `ghcr.io/evoactivity/discord-gh-deployment-bot`.
 
 The workflows reference actions by version tag, and `.github/workflows/actions.lock` pins each tag to an exact commit. After changing any `uses:` line, run `gh actions-lock` and commit the updated lockfile. CI fails if the lockfile doesn't match the workflows. The command comes from the `gh` extension [github/gh-actions-lock](https://github.com/github/gh-actions-lock).
 
