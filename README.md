@@ -193,12 +193,6 @@ docker compose pull
 docker compose up -d
 ```
 
-The image `sha-5b9d74f` ran as user ID 1000, and later images run as 10001. When upgrading from it, change the owner of the existing files first:
-
-```sh
-sudo chown -R 10001:10001 data secrets/discord_token
-```
-
 The bot updates its database on startup when a new version needs it, and logs each change as `Applied database migration`. An older image refuses to open a database that a newer one has changed. To roll back past a database change, restore a backup from before the upgrade.
 
 ### Backups
