@@ -122,10 +122,10 @@ GITHUB_REPO=emberjs/ember.js
 DISCORD_CHANNEL_ID=123456789012345678
 ```
 
-The container runs as user ID 1000 and needs to read the token and write to `data/`. On Linux, set the owner and permissions like this:
+The container runs as user ID 10001, a number no normal account on the host is likely to use, and needs to read the token and write to `data/`. On Linux, set the owner and permissions like this:
 
 ```sh
-sudo chown 1000:1000 secrets/discord_token data
+sudo chown 10001:10001 secrets/discord_token data
 sudo chmod 400 secrets/discord_token
 sudo chmod 750 data
 ```
@@ -139,7 +139,7 @@ docker compose up -d
 docker compose logs -f bot
 ```
 
-On startup the bot logs each step, ending with `Connected to Discord`. Its first check posts any deployment that is already waiting for review.
+On startup the bot logs each step. It connects to Discord first, then checks the repository on GitHub, and logs `Watching environments that require a reviewer` with the environments it found. Its first check posts any deployment that is already waiting for review.
 
 ### Settings
 
@@ -191,6 +191,12 @@ Then pull and restart:
 ```sh
 docker compose pull
 docker compose up -d
+```
+
+The image `sha-5b9d74f` ran as user ID 1000, and later images run as 10001. When upgrading from it, change the owner of the existing files first:
+
+```sh
+sudo chown -R 10001:10001 data secrets/discord_token
 ```
 
 The bot updates its database on startup when a new version needs it, and logs each change as `Applied database migration`. An older image refuses to open a database that a newer one has changed. To roll back past a database change, restore a backup from before the upgrade.

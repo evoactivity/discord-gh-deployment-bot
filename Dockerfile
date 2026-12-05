@@ -16,11 +16,17 @@ COPY --from=dependencies /app/node_modules ./node_modules
 COPY package.json ./
 COPY src ./src
 
-# Docker copies this folder's ownership into a new named volume. A bind mount keeps the host folder's ownership,
-# so on a server the folder must belong to UID 1000, the image's `node` user.
-RUN mkdir /data && chown node:node /data
+# The bot runs as its own user, 10001. The image's `node` user is 1000, the ID most Linux servers give their first
+# account, and sharing an ID would make the bot and that account the same user to the host.
+#
+# Docker copies /data's ownership into a new named volume. A bind mount keeps the host folder's ownership instead,
+# so on a server that folder must belong to UID 10001.
+RUN addgroup -S -g 10001 bot \
+	&& adduser -S -D -H -u 10001 -G bot bot \
+	&& mkdir /data \
+	&& chown bot:bot /data
 
-USER node
+USER bot
 
 HEALTHCHECK --interval=60s --timeout=10s --start-period=60s --retries=3 \
 	CMD ["node", "src/healthcheck.ts"]

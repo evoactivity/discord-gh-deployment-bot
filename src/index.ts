@@ -69,6 +69,14 @@ async function main(config: Config, logger: Logger): Promise<void> {
 			logger.info({ migration }, 'Applied database migration');
 		}
 
+		// Discord first, because a wrong token or channel costs no GitHub requests to find out about. When the bot
+		// keeps restarting because of one, it would otherwise use up GitHub's hourly limit for anonymous requests.
+		discord = await connectDiscord({ channelId: config.discordChannelId, logger, token: config.discordToken });
+		logger.info(
+			{ bot: discord.botTag, server: discord.guildName, channel: discord.channelName },
+			'Connected to Discord',
+		);
+
 		const github = createGitHubClient({ logger });
 		const environments = await checkRepoWithRetry(github, config.githubRepo, {
 			logger,
@@ -93,12 +101,6 @@ async function main(config: Config, logger: Logger): Promise<void> {
 				'Watching environments that require a reviewer',
 			);
 		}
-
-		discord = await connectDiscord({ channelId: config.discordChannelId, logger, token: config.discordToken });
-		logger.info(
-			{ bot: discord.botTag, server: discord.guildName, channel: discord.channelName },
-			'Connected to Discord',
-		);
 
 		const deps = { github, logger, publisher: discord.publisher, repo: config.githubRepo, store };
 
