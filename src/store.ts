@@ -49,6 +49,7 @@ const rowSchema = z
 		decided_by: z.string().nullable(),
 		job_url: z.string().nullable(),
 		message_id: z.string().nullable(),
+		repo: z.string(),
 		requested_at: z.string(),
 		reviewers: z
 			.string()
@@ -72,6 +73,7 @@ const rowSchema = z
 		decidedBy: row.decided_by,
 		jobUrl: row.job_url,
 		messageId: row.message_id,
+		repo: row.repo,
 		requestedAt: row.requested_at,
 		reviewers: row.reviewers,
 		runConclusion: row.run_conclusion,
@@ -85,13 +87,17 @@ const rowSchema = z
 
 const appliedMigrationSchema = z.object({ name: z.string() });
 
+const openCountSchema = z.object({ repo: z.string(), count: z.number() });
+
 export type Store = {
 	close(): void;
 	get(key: DeploymentKey): TrackedDeployment | undefined;
-	/** Deployments that can still change, oldest first. */
-	listOpen(): TrackedDeployment[];
+	/** Deployments from `repo` (owner/repo) that can still change, oldest first. */
+	listOpen(repo: string): TrackedDeployment[];
 	/** Names of the migrations this call to `openStore` applied, in order. Empty when the database was up to date. */
 	migrationsApplied: string[];
+	/** Open deployments from repositories other than `repo`, counted by repository. */
+	openElsewhere(repo: string): { count: number; repo: string }[];
 	/** Inserts the deployment, or replaces the stored copy with the same key. */
 	save(deployment: TrackedDeployment): void;
 };
@@ -167,17 +173,21 @@ export function openStore(path: string, options?: StoreOptions): Store {
 
 	const keyWhere = 'run_id = $runId AND run_attempt = $runAttempt AND environment_id = $environmentId';
 	const selectOne = db.prepare(`SELECT * FROM deployments WHERE ${keyWhere}`);
+	const openStates = "state IN ('waiting', 'approved')";
 	const selectOpen = db.prepare(
-		"SELECT * FROM deployments WHERE state IN ('waiting', 'approved') ORDER BY requested_at, run_id, environment_id",
+		`SELECT * FROM deployments WHERE repo = $repo AND ${openStates} ORDER BY requested_at, run_id, environment_id`,
+	);
+	const countOpenElsewhere = db.prepare(
+		`SELECT repo, count(*) AS count FROM deployments WHERE repo != $repo AND ${openStates} GROUP BY repo ORDER BY repo`,
 	);
 	const upsert = db.prepare(`
 		INSERT INTO deployments (
 			run_id, run_attempt, environment_id, environment_name, branch, decision_comment, decided_by, job_url,
-			message_id, requested_at, reviewers, run_conclusion, run_title, run_url, sha, state, triggered_by,
+			message_id, repo, requested_at, reviewers, run_conclusion, run_title, run_url, sha, state, triggered_by,
 			workflow_name, created_at, updated_at
 		) VALUES (
 			$runId, $runAttempt, $environmentId, $environmentName, $branch, $decisionComment, $decidedBy, $jobUrl,
-			$messageId, $requestedAt, $reviewers, $runConclusion, $runTitle, $runUrl, $sha, $state, $triggeredBy,
+			$messageId, $repo, $requestedAt, $reviewers, $runConclusion, $runTitle, $runUrl, $sha, $state, $triggeredBy,
 			$workflowName, $savedAt, $savedAt
 		)
 		-- created_at is left out on purpose, so it keeps the time the bot first saw the deployment.
@@ -188,6 +198,7 @@ export function openStore(path: string, options?: StoreOptions): Store {
 			decided_by = excluded.decided_by,
 			job_url = excluded.job_url,
 			message_id = excluded.message_id,
+			repo = excluded.repo,
 			requested_at = excluded.requested_at,
 			reviewers = excluded.reviewers,
 			run_conclusion = excluded.run_conclusion,
@@ -206,8 +217,9 @@ export function openStore(path: string, options?: StoreOptions): Store {
 			const row = selectOne.get({ runId, runAttempt, environmentId });
 			return row === undefined ? undefined : rowSchema.parse(row);
 		},
-		listOpen: () => selectOpen.all().map((row) => rowSchema.parse(row)),
+		listOpen: (repo) => selectOpen.all({ repo }).map((row) => rowSchema.parse(row)),
 		migrationsApplied,
+		openElsewhere: (repo) => countOpenElsewhere.all({ repo }).map((row) => openCountSchema.parse(row)),
 		save(deployment) {
 			upsert.run({
 				...deployment,

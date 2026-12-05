@@ -7,6 +7,7 @@ import { MIN_REQUESTS_LEFT, pollOnce, runPollLoop, type PollSummary } from './po
 import { openStore, type Store } from './store.ts';
 import { fakeRoutes, type FakeResponse } from './test-support/fetch.ts';
 import { createTestLogger, type TestLogger } from './test-support/logger.ts';
+import type { TrackedDeployment } from './tracker.ts';
 
 const repo = { owner: 'o', name: 'r' };
 const base = '/repos/o/r';
@@ -289,6 +290,28 @@ describe('pollOnce', () => {
 		assert.equal(stored?.messageId, '902');
 		assert.equal(stored?.state, 'expired');
 		assert.match(test.publisher.posts[2]?.embeds[0]?.description ?? '', /channels\/1\/2\/902/);
+	});
+
+	it('leaves open deployments from another repo alone', async () => {
+		runIsWaiting(test.routes);
+		await test.poll();
+		const stored = test.store.get({ runId: 11, runAttempt: 1, environmentId: 31 });
+		assert.ok(stored);
+		const fromOldRepo: TrackedDeployment = {
+			...stored,
+			runId: 99,
+			repo: 'old/repo',
+			runUrl: 'https://github.com/old/repo/actions/runs/99',
+		};
+		test.store.save(fromOldRepo);
+		test.requests();
+
+		const summary = await test.poll();
+
+		assert.equal(summary.open, 1);
+		assert.ok(test.requests().every((url) => !url.includes('/99')));
+		assert.deepEqual(test.store.get({ runId: 99, runAttempt: 1, environmentId: 31 }), fromOldRepo);
+		assert.equal(test.publisher.edits.length, 0);
 	});
 
 	it('expires the old attempt and posts the new one when a run is re-run', async () => {
