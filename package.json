@@ -3,17 +3,22 @@
 	"name": "discord-gh-deployment-bot",
 	"version": "0.1.0",
 	"private": true,
+	"license": "MIT",
 	"type": "module",
 	"scripts": {
-		"build": "tsc",
-		"lint": "oxfmt --check && oxlint --tsconfig=tsconfig.eslint.json src",
-		"deploy": "node --env-file=.env src/util/deploy.ts",
-		"format": "oxfmt && oxlint --tsconfig=tsconfig.eslint.json src --fix --fix-suggestions",
-		"start": "node --env-file=.env src/index.ts"
+		"typecheck": "tsc",
+		"lint": "oxfmt --check && oxlint --tsconfig=tsconfig.eslint.json src scripts",
+		"format": "oxfmt && oxlint --tsconfig=tsconfig.eslint.json src scripts --fix --fix-suggestions",
+		"migration:new": "node scripts/new-migration.ts",
+		"preview:messages": "node scripts/preview-messages.ts",
+		"start": "node --env-file-if-exists=.env src/index.ts",
+		"test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\""
 	},
 	"dependencies": {
-		"@discordjs/core": "^2.6.0",
-		"discord.js": "^14.28.1"
+		"discord.js": "^14.28.1",
+		"ky": "^2.2.0",
+		"pino": "^10.4.0",
+		"zod": "^4.6.7"
 	},
 	"devDependencies": {
 		"@sapphire/ts-config": "^6.0.0",
@@ -21,10 +26,10 @@
 		"eslint-config-neon": "^0.5.4",
 		"oxfmt": "^0.78.0",
 		"oxlint": "^1.93.0",
-		"typescript": "~7.0.2",
-		"zod": "^4.5.4"
+		"typescript": "~7.0.2"
 	},
 	"engines": {
 		"node": ">=24.17.0"
-	}
+	},
+	"packageManager": "pnpm@10.24.0"
 }

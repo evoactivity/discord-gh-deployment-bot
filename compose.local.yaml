@@ -1,0 +1,16 @@
+# For testing the container on your own machine. It builds the image from this folder and takes the token
+# from your shell instead of a file, so run it through dotenvx:
+#
+#   dotenvx run -- docker compose -f compose.yaml -f compose.local.yaml up --build
+#
+# The token ends up in this local container's environment. Production uses compose.yaml alone, with a secret file.
+services:
+  bot:
+    build: .
+    image: discord-gh-deployment-bot:local
+    environment:
+      DISCORD_TOKEN: ${DISCORD_TOKEN:?Run this through dotenvx run so DISCORD_TOKEN is set}
+      DISCORD_TOKEN_FILE: !reset null
+    secrets: !reset []
+
+secrets: !reset {}
