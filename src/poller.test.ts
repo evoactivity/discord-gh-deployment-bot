@@ -312,6 +312,7 @@ describe('runPollLoop', () => {
 	function loop({ polls, rateLimit }: { polls: (() => Promise<PollSummary>)[]; rateLimit?: RateLimit }) {
 		const controller = new AbortController();
 		const sleeps: number[] = [];
+		const waits: number[] = [];
 		const log = createTestLogger();
 		let clock = 1_000_000;
 		let call = 0;
@@ -320,6 +321,9 @@ describe('runPollLoop', () => {
 			intervalMs: 180_000,
 			logger: log.logger,
 			now: () => clock,
+			onWait(nextPollAt) {
+				waits.push(nextPollAt.getTime());
+			},
 			async poll() {
 				const next = polls[call];
 				call += 1;
@@ -339,7 +343,7 @@ describe('runPollLoop', () => {
 			},
 		});
 
-		return { done, sleeps, log };
+		return { done, sleeps, waits, log };
 	}
 
 	it('waits the rest of the interval after each poll and logs a summary', async () => {
@@ -381,6 +385,14 @@ describe('runPollLoop', () => {
 
 		// From the end of the poll (clock 1_002_000) until 5 seconds after the reset.
 		assert.deepEqual(sleeps, [3_600_000 + 5_000 - 2_000]);
+	});
+
+	it('reports when it will poll next, for the healthcheck', async () => {
+		const { done, waits } = loop({ polls: [async () => summary, async () => summary] });
+		await done;
+
+		// Each poll starts on the interval, measured from when the previous one started.
+		assert.deepEqual(waits, [1_180_000, 1_360_000]);
 	});
 
 	it('waits for the reset time when only a few requests are left', async () => {

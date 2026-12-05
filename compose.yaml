@@ -1,0 +1,43 @@
+# Runs the bot from the image published to GHCR.
+#
+# Put these files next to this one before starting it:
+#   .env                   GITHUB_REPO and DISCORD_CHANNEL_ID, and optionally BOT_IMAGE_TAG to pin a version.
+#                          It holds no secrets.
+#   secrets/discord_token  The Discord bot token on one line, readable by UID 1000
+#   data/                  An empty folder owned by UID 1000, where the SQLite database is kept
+name: discord-gh-deployment-bot
+
+services:
+  bot:
+    image: ghcr.io/evoactivity/discord-gh-deployment-bot:${BOT_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      GITHUB_REPO: ${GITHUB_REPO:?Set GITHUB_REPO, for example emberjs/ember.js}
+      DISCORD_CHANNEL_ID: ${DISCORD_CHANNEL_ID:?Set DISCORD_CHANNEL_ID}
+      DISCORD_TOKEN_FILE: /run/secrets/discord_token
+      DATABASE_PATH: /data/bot.sqlite
+      POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-180}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    secrets:
+      - discord_token
+    volumes:
+      - ./data:/data
+    # The bot only writes to /data. Everything else in the container is read-only.
+    read_only: true
+    tmpfs:
+      - /tmp
+    # Removes the extra Linux powers Docker gives containers by default, none of which the bot needs.
+    cap_drop:
+      - ALL
+    # Stops any program in the container from gaining more permissions than it started with.
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+
+secrets:
+  discord_token:
+    file: ./secrets/discord_token

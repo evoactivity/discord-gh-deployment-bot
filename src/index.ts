@@ -3,6 +3,7 @@ import { ConfigError, loadConfig, type Config } from './config.ts';
 import { connectDiscord, DiscordSetupError, type DiscordConnection } from './discord/client.ts';
 import { createGitHubClient } from './github/client.ts';
 import { checkRepoWithRetry, RepoCheckError } from './github/repo-check.ts';
+import { heartbeatPath, writeHeartbeat } from './heartbeat.ts';
 import { createLogger, type Logger } from './logger.ts';
 import { pollOnce, runPollLoop } from './poller.ts';
 import { MigrationError, openStore, type Store } from './store.ts';
@@ -44,6 +45,14 @@ async function main(config: Config, logger: Logger): Promise<void> {
 	);
 
 	const controller = new AbortController();
+	const heartbeat = heartbeatPath(config.databasePath);
+	const recordNextCheck = (nextCheckAt: Date) => {
+		try {
+			writeHeartbeat(heartbeat, { checkedAt: new Date(), nextCheckAt });
+		} catch (error) {
+			logger.warn({ err: error, path: heartbeat }, 'Could not write the heartbeat file used by the healthcheck');
+		}
+	};
 
 	for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 		process.once(signal, () => {
@@ -63,6 +72,7 @@ async function main(config: Config, logger: Logger): Promise<void> {
 		const github = createGitHubClient({ logger });
 		const environments = await checkRepoWithRetry(github, config.githubRepo, {
 			logger,
+			onWait: recordNextCheck,
 			retryDelayMs: config.pollIntervalMs,
 			signal: controller.signal,
 		});
@@ -95,6 +105,7 @@ async function main(config: Config, logger: Logger): Promise<void> {
 		await runPollLoop({
 			intervalMs: config.pollIntervalMs,
 			logger,
+			onWait: recordNextCheck,
 			poll: async () => pollOnce(deps),
 			rateLimit: () => github.rateLimit(),
 			signal: controller.signal,

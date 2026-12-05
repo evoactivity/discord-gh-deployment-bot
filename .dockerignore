@@ -1,0 +1,8 @@
+# Only package.json, pnpm-lock.yaml and src/ are copied into the image. This keeps everything else out of the
+# build context, especially secrets and local data.
+*
+!package.json
+!pnpm-lock.yaml
+!src/
+src/**/*.test.ts
+src/test-support/

@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    # Pushes to main run these checks through publish.yml instead, before the image is built.
+    branches-ignore:
+      - main
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, type check and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # Reads the pnpm version from packageManager in package.json.
+      - uses: pnpm/action-setup@v6.1.1
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          # Keep in step with .prototools and the Dockerfile.
+          node-version: 24.21.0
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  lockfile:
+    name: Check the actions lockfile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # Fails when a workflow changed without running `gh actions-lock`, or a locked commit no longer verifies.
+      - uses: github/gh-actions-lock@verify/v0.5.1

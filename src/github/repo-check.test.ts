@@ -111,9 +111,17 @@ describe('checkRepoWithRetry', () => {
 			[environmentsRoute]: gatedEnvironments,
 		});
 		const { options, sleeps } = retryOptions(log);
+		const waits: string[] = [];
 
-		assert.deepEqual(await checkRepoWithRetry(github, repo, options), [{ id: 2, name: 'deploy' }]);
+		assert.deepEqual(
+			await checkRepoWithRetry(github, repo, {
+				...options,
+				onWait: (nextAttemptAt) => waits.push(nextAttemptAt.toISOString()),
+			}),
+			[{ id: 2, name: 'deploy' }],
+		);
 		assert.deepEqual(sleeps, [30 * 60 * 1_000 + 5_000]);
+		assert.deepEqual(waits, ['2026-12-04T22:00:05.000Z']);
 		assert.equal(
 			log.stderr.lines()[0]?.msg,
 			'GitHub rate limit reached while checking the repo, waiting for the reset',

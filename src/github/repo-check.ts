@@ -65,6 +65,8 @@ export async function checkRepo(github: GitHubClient, repo: GitHubRepo): Promise
 export type RepoCheckRetryOptions = {
 	logger: Logger;
 	now?(): number;
+	/** Called before each wait with the time of the next attempt. */
+	onWait?(nextAttemptAt: Date): void;
 	/** How long to wait after a network or server error before trying again. */
 	retryDelayMs: number;
 	signal: AbortSignal;
@@ -80,7 +82,7 @@ export type RepoCheckRetryOptions = {
 export async function checkRepoWithRetry(
 	github: GitHubClient,
 	repo: GitHubRepo,
-	{ logger, now = Date.now, retryDelayMs, signal, sleep = abortableSleep }: RepoCheckRetryOptions,
+	{ logger, now = Date.now, onWait, retryDelayMs, signal, sleep = abortableSleep }: RepoCheckRetryOptions,
 ): Promise<GatedEnvironment[] | undefined> {
 	while (!signal.aborted) {
 		try {
@@ -102,6 +104,7 @@ export async function checkRepoWithRetry(
 				logger.error({ err: error, retryInMs: waitMs }, 'Could not check the repo on GitHub, will try again');
 			}
 
+			onWait?.(new Date(now() + waitMs));
 			await sleep(waitMs, signal);
 		}
 	}

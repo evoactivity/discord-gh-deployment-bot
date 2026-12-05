@@ -1,0 +1,37 @@
+version: 2
+
+updates:
+  # Also regenerates the matching entries in .github/workflows/actions.lock.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # Lets a new release settle for a week before it is proposed.
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      # One pull request for all minor and patch updates, a separate one for each major update.
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # Updates the node image tag and digest in the Dockerfile. .prototools and ci.yml must be updated to match by hand.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # Stay on Node 24, the current LTS line.
+      - dependency-name: node
+        update-types:
+          - version-update:semver-major

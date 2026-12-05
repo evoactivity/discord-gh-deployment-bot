@@ -218,6 +218,8 @@ export type PollLoopOptions = {
 	now?(): number;
 	/** Called after every poll that finished without throwing. */
 	onPollFinished?(summary: PollSummary): void;
+	/** Called before each wait with the time of the next poll. */
+	onWait?(nextPollAt: Date): void;
 	poll(): Promise<PollSummary>;
 	rateLimit(): RateLimit | undefined;
 	signal: AbortSignal;
@@ -230,6 +232,7 @@ export async function runPollLoop({
 	logger,
 	now = Date.now,
 	onPollFinished,
+	onWait,
 	poll,
 	rateLimit,
 	signal,
@@ -266,6 +269,7 @@ export async function runPollLoop({
 			);
 		}
 
+		onWait?.(new Date(waitUntil));
 		await sleep(Math.max(0, waitUntil - now()), signal);
 	}
 
