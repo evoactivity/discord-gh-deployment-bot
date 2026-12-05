@@ -1,4 +1,7 @@
-# Deploy Approvals Bot
+<div align="center">
+  <img src="./banner.png" alt="Deploy Approvals Bot — GitHub Deployment Notifications for Discord" width="600" />
+  <h1 align="center">Deploy Approvals Bot</h1>
+</div>
 
 A Discord bot that posts to a channel when a GitHub Actions deployment is waiting for someone to approve it. It edits that message as the deployment moves on, and posts a new message when the deployment succeeds, fails, is rejected, expires or is cancelled.
 
@@ -7,12 +10,26 @@ The bot only reads from GitHub. It can't approve, reject or cancel anything, so 
 - [How it works](#how-it-works)
 - [Requirements](#requirements)
 - [GitHub setup](#github-setup)
+  - [Rate limit](#rate-limit)
 - [Discord setup](#discord-setup)
+  - [Create the application](#create-the-application)
+  - [Add the bot to your server](#add-the-bot-to-your-server)
+  - [Choose the channel](#choose-the-channel)
 - [Running the bot](#running-the-bot)
+  - [Files](#files)
+  - [Start it](#start-it)
+  - [Settings](#settings)
+  - [Health](#health)
+  - [Upgrading](#upgrading)
+  - [Backups](#backups)
+  - [Changing the token](#changing-the-token)
 - [What the bot posts](#what-the-bot-posts)
 - [Logs](#logs)
 - [Troubleshooting](#troubleshooting)
 - [Development](#development)
+  - [Scripts](#scripts)
+  - [Database changes](#database-changes)
+  - [GitHub Actions](#github-actions)
 - [License](#license)
 
 ## How it works
@@ -25,24 +42,28 @@ The bot keeps track of what it has posted in a SQLite database. After a restart 
 
 ## Requirements
 
-- **A public GitHub repository.** The bot reads it without a token, and GitHub hides private repositories from anonymous requests. Private repositories are not supported.
-- **At least one environment with required reviewers.** The bot only reports environments that wait for a person. An environment held only by a wait timer continues on its own, so the bot ignores it.
-- **A Discord server** where you can add a bot, or an admin of that server who can do it for you.
-- **A machine with Docker and Docker Compose** to run the bot. It needs outbound HTTPS to `api.github.com` and Discord, and no inbound ports.
+| Requirement                                      | Why                                                                                                                                             |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| A public GitHub repository                       | The bot reads it without a token, and GitHub hides private repositories from anonymous requests. Private repositories are not supported.        |
+| At least one environment with required reviewers | The bot only reports environments that wait for a person. An environment held only by a wait timer continues on its own, so the bot ignores it. |
+| A Discord server                                 | You need to be able to add a bot to it, or know an admin who can.                                                                               |
+| A machine with Docker and Docker Compose         | It runs the bot. It needs outbound HTTPS to `api.github.com` and Discord, and no inbound ports.                                                 |
 
 ## GitHub setup
 
 There's nothing to set up on GitHub, and the bot needs no token.
 
-Everything the bot reads about a public repository is public data. It uses these endpoints:
+Everything the bot reads about a public repository is public data. It uses these endpoints, all with `GET`:
 
-- `GET /repos/{owner}/{repo}` checks that the repository exists and is public.
-- `GET /repos/{owner}/{repo}/environments` finds the environments with required reviewers.
-- `GET /repos/{owner}/{repo}/actions/runs?status=waiting` finds runs waiting on an environment.
-- `GET /repos/{owner}/{repo}/actions/runs/{run_id}` reads a run's status.
-- `GET /repos/{owner}/{repo}/actions/runs/{run_id}/pending_deployments` lists who can review each waiting environment.
-- `GET /repos/{owner}/{repo}/actions/runs/{run_id}/approvals` reads who approved or rejected, and their comment.
-- `GET /repos/{owner}/{repo}/deployments` and `.../deployments/{id}/statuses` read whether the deploy job succeeded or failed.
+| Endpoint                                                                | What the bot reads                          |
+| ----------------------------------------------------------------------- | ------------------------------------------- |
+| `/repos/{owner}/{repo}`                                                 | Whether the repository exists and is public |
+| `/repos/{owner}/{repo}/environments`                                    | Which environments have required reviewers  |
+| `/repos/{owner}/{repo}/actions/runs?status=waiting`                     | Runs waiting on an environment              |
+| `/repos/{owner}/{repo}/actions/runs/{run_id}`                           | A run's status                              |
+| `/repos/{owner}/{repo}/actions/runs/{run_id}/pending_deployments`       | Who can review each waiting environment     |
+| `/repos/{owner}/{repo}/actions/runs/{run_id}/approvals`                 | Who approved or rejected, and their comment |
+| `/repos/{owner}/{repo}/deployments` and `.../deployments/{id}/statuses` | Whether the deploy job succeeded or failed  |
 
 Running without a token means the bot can't leak one, and can't be given one with more access than it needs.
 
@@ -176,9 +197,11 @@ The `STATUS` column shows `healthy` about a minute after a successful start. Doc
 
 The publish workflow tags each image three ways:
 
-- `latest` follows the `main` branch.
-- `sha-1a2b3c4` names the commit the image was built from.
-- `1.2.3` and `1.2` name a release, once releases are tagged.
+| Tag               | Points to                             |
+| ----------------- | ------------------------------------- |
+| `latest`          | The newest build of the `main` branch |
+| `sha-1a2b3c4`     | The build of that commit              |
+| `1.2.3` and `1.2` | A release, once releases are tagged   |
 
 Pin a specific tag in production, so the version only changes when you choose:
 
@@ -230,11 +253,13 @@ The status message shows the repository, environment, branch and commit, who sta
 
 A few cases are worth knowing:
 
-- **Expired** means the run ended without anyone approving or rejecting it, either because it timed out or because someone cancelled the run.
-- **Cancelled** means the run was cancelled after the deployment was approved.
-- **Re-runs** get their own message. If a run is re-run before the bot sees how the earlier attempt ended, the earlier message says it was replaced by a re-run.
-- **If someone deletes a status message**, the bot posts a new one the next time that deployment changes.
-- **If Discord is down or refuses a message**, the bot logs an error and tries again on its next check.
+| Case                                 | What happens                                                                                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Expired                              | The run ended without anyone approving or rejecting it, either because it timed out or because someone cancelled the run.                        |
+| Cancelled                            | The run was cancelled after the deployment was approved.                                                                                         |
+| A run is re-run                      | The new attempt gets its own message. If the bot didn't see how the earlier attempt ended, the earlier message says it was replaced by a re-run. |
+| Someone deletes a status message     | The bot posts a new one the next time that deployment changes.                                                                                   |
+| Discord is down or refuses a message | The bot logs an error and tries again on its next check.                                                                                         |
 
 ## Logs
 
@@ -274,13 +299,27 @@ When the bot can't start, it logs one `fatal` line listing the problems and exit
 
 Some problems don't stop the bot. It logs them as warnings and keeps going:
 
-- `No environment in this repo requires a reviewer yet` means the bot has nothing to report. It keeps checking, so adding a required reviewer later works without a restart.
-- `GitHub rate limit reached` and `Few GitHub requests left this hour` mean the bot is waiting for the hourly limit to reset.
-- `Could not check the repo on GitHub, will try again` means GitHub couldn't be reached at startup. The bot tries again after one interval.
+| Warning                                                           | What it means                                                                                                  |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `No environment in this repo requires a reviewer yet`             | The bot has nothing to report. It keeps checking, so adding a required reviewer later works without a restart. |
+| `GitHub rate limit reached`, `Few GitHub requests left this hour` | The bot is waiting for the hourly limit to reset.                                                              |
+| `Could not check the repo on GitHub, will try again`              | GitHub couldn't be reached at startup. The bot tries again after one interval.                                 |
 
 ## Development
 
-The project uses Node 24 and pnpm. With [proto](https://moonrepo.dev/proto) installed, `proto install` installs the versions pinned in `.prototools`.
+These are the versions the project is developed and tested with:
+
+| Tool                                                         | Version | Needed for                                                                             |
+| ------------------------------------------------------------ | ------- | -------------------------------------------------------------------------------------- |
+| [Node.js](https://nodejs.org/en/download)                    | 24.22.3 | Running the bot and its tests                                                          |
+| [pnpm](https://pnpm.io/installation)                         | 10.24.0 | Installing dependencies and running scripts                                            |
+| [proto](https://moonrepo.dev/docs/proto/install)             | 0.62.3  | Optional. `proto install` installs the Node and pnpm versions pinned in `.prototools`. |
+| [Docker](https://docs.docker.com/get-started/get-docker/)    | 29.8.2  | Building and trying the container                                                      |
+| [dotenvx](https://dotenvx.com/docs/install)                  | 2.38.2  | Optional, for keeping `.env` encrypted                                                 |
+| [GitHub CLI](https://cli.github.com/)                        | 2.96.0  | Changing workflows, with the extension below                                           |
+| [gh-actions-lock](https://github.com/github/gh-actions-lock) | 0.5.1   | Updating `.github/workflows/actions.lock` after a workflow change                      |
+
+To get started:
 
 ```sh
 pnpm install
