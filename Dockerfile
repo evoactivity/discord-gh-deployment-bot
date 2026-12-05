@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
-# Keep this version in step with .prototools. The digest pins the exact image, update both together.
-FROM node:24.21.0-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1 AS base
+# Must match the Node version in .prototools and ci.yml, which src/node-version.test.ts checks.
+# The digest pins the exact image, so it changes whenever the version does.
+FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS base
 WORKDIR /app
 
 FROM base AS dependencies

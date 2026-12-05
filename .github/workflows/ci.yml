@@ -28,8 +28,8 @@ jobs:
 
       - uses: actions/setup-node@v7.2.0
         with:
-          # Keep in step with .prototools and the Dockerfile.
-          node-version: 24.21.0
+          # Must match .prototools and the Dockerfile, which src/node-version.test.ts checks.
+          node-version: 24.22.3
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
