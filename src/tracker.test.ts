@@ -24,6 +24,7 @@ function tracked(overrides: Partial<TrackedDeployment> = {}): TrackedDeployment 
 		decidedBy: null,
 		jobUrl: null,
 		messageId: '900',
+		repo: 'o/r',
 		requestedAt: '2026-12-04T21:12:04Z',
 		reviewers: ['evoactivity'],
 		runConclusion: null,
@@ -67,6 +68,7 @@ const completed = (conclusion: string) => ({ attempt: 1, status: 'completed', co
 describe('newDeployment', () => {
 	it('starts tracking a pending review as waiting, with no message yet', () => {
 		const deployment = newDeployment(
+			{ owner: 'emberjs', name: 'ember.js' },
 			{
 				id: 11,
 				attempt: 2,
@@ -93,6 +95,7 @@ describe('newDeployment', () => {
 			decidedBy: null,
 			jobUrl: null,
 			messageId: null,
+			repo: 'emberjs/ember.js',
 			requestedAt: '2026-12-04T21:12:04Z',
 			reviewers: ['evoactivity', 'release-team'],
 			runConclusion: null,

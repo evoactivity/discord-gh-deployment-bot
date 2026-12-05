@@ -1,3 +1,4 @@
+import type { GitHubRepo } from './config.ts';
 import type { PendingReview, Review, WorkflowRun } from './github/deployments.ts';
 
 export const DEPLOYMENT_STATES = [
@@ -40,6 +41,8 @@ export type TrackedDeployment = DeploymentKey & {
 	jobUrl: string | null;
 	/** Discord ID of the first message posted about this deployment. */
 	messageId: string | null;
+	/** The repository the run belongs to, as owner/repo. */
+	repo: string;
 	/** When the run was created, used to show how long it has been waiting. */
 	requestedAt: string;
 	reviewers: string[];
@@ -84,7 +87,11 @@ export function deploymentKeyText({ runId, runAttempt, environmentId }: Deployme
 	return `${runId}/${runAttempt}/${environmentId}`;
 }
 
-export function newDeployment(run: WorkflowRun, pending: PendingReview): TrackedDeployment {
+export function repoText({ owner, name }: GitHubRepo): string {
+	return `${owner}/${name}`;
+}
+
+export function newDeployment(repo: GitHubRepo, run: WorkflowRun, pending: PendingReview): TrackedDeployment {
 	return {
 		runId: run.id,
 		runAttempt: run.attempt,
@@ -95,6 +102,7 @@ export function newDeployment(run: WorkflowRun, pending: PendingReview): Tracked
 		decidedBy: null,
 		jobUrl: null,
 		messageId: null,
+		repo: repoText(repo),
 		requestedAt: run.createdAt,
 		reviewers: pending.reviewers,
 		runConclusion: null,

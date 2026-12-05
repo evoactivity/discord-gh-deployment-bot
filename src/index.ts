@@ -7,6 +7,7 @@ import { heartbeatPath, writeHeartbeat } from './heartbeat.ts';
 import { createLogger, type Logger } from './logger.ts';
 import { pollOnce, runPollLoop } from './poller.ts';
 import { MigrationError, openStore, type Store } from './store.ts';
+import { repoText } from './tracker.ts';
 
 function readConfigOrExit(): Config {
 	try {
@@ -35,7 +36,7 @@ function startupProblems(error: unknown): string[] | undefined {
 }
 
 async function main(config: Config, logger: Logger): Promise<void> {
-	const repo = `${config.githubRepo.owner}/${config.githubRepo.name}`;
+	const repo = repoText(config.githubRepo);
 	let store: Store | undefined;
 	let discord: DiscordConnection | undefined;
 
@@ -67,6 +68,15 @@ async function main(config: Config, logger: Logger): Promise<void> {
 
 		for (const migration of store.migrationsApplied) {
 			logger.info({ migration }, 'Applied database migration');
+		}
+
+		// The bot only follows deployments from the repo it watches. Ones left open from another repo, for example
+		// after GITHUB_REPO changed, stay as they are.
+		for (const { count, repo: otherRepo } of store.openElsewhere(repo)) {
+			logger.warn(
+				{ repo: otherRepo, count },
+				'Ignoring open deployments from a repo the bot no longer watches. Their Discord messages will not be updated',
+			);
 		}
 
 		// Discord first, because a wrong token or channel costs no GitHub requests to find out about. When the bot

@@ -19,6 +19,7 @@ import {
 	deploymentKeyText,
 	newDeployment,
 	planActions,
+	repoText,
 	type Observation,
 	type TrackedDeployment,
 } from './tracker.ts';
@@ -125,7 +126,7 @@ export async function pollOnce(deps: PollerDeps): Promise<PollSummary> {
 
 	for (const run of waitingRuns) {
 		for (const pending of await listPendingReviews(github, repo, run.id)) {
-			const candidate = newDeployment(run, pending);
+			const candidate = newDeployment(repo, run, pending);
 			const key = deploymentKeyText(candidate);
 			pendingKeys.add(key);
 
@@ -179,7 +180,7 @@ export async function pollOnce(deps: PollerDeps): Promise<PollSummary> {
 		};
 	};
 
-	for (const tracked of store.listOpen()) {
+	for (const tracked of store.listOpen(repoText(repo))) {
 		const key = deploymentKeyText(tracked);
 
 		if (handled.has(key)) {
@@ -205,7 +206,7 @@ export async function pollOnce(deps: PollerDeps): Promise<PollSummary> {
 		record(await apply(deps, tracked, next));
 	}
 
-	summary.open = store.listOpen().length;
+	summary.open = store.listOpen(repoText(repo)).length;
 	return summary;
 }
 

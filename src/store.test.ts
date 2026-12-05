@@ -25,6 +25,7 @@ function deployment(overrides: Partial<TrackedDeployment> = {}): TrackedDeployme
 		decidedBy: null,
 		jobUrl: null,
 		messageId: null,
+		repo: 'o/r',
 		requestedAt: '2026-12-04T21:12:04Z',
 		reviewers: ['evoactivity', 'release-team'],
 		runConclusion: null,
@@ -79,7 +80,7 @@ describe('openStore', () => {
 		store.save(deployment({ runAttempt: 2 }));
 		store.save(deployment({ environmentId: 33, environmentName: 'production-secondary' }));
 
-		assert.equal(store.listOpen().length, 3);
+		assert.equal(store.listOpen('o/r').length, 3);
 		store.close();
 	});
 
@@ -94,12 +95,32 @@ describe('openStore', () => {
 		}
 
 		assert.deepEqual(
-			store.listOpen().map((item) => [item.runId, item.state]),
+			store.listOpen('o/r').map((item) => [item.runId, item.state]),
 			[
 				[1, 'waiting'],
 				[3, 'approved'],
 			],
 		);
+		store.close();
+	});
+
+	it('lists open deployments for one repo and counts the rest', () => {
+		const store = openStore(':memory:');
+
+		store.save(deployment({ runId: 1, repo: 'o/r' }));
+		store.save(deployment({ runId: 2, repo: 'old/repo' }));
+		store.save(deployment({ runId: 3, repo: 'old/repo', state: 'approved' }));
+		store.save(deployment({ runId: 4, repo: 'old/repo', state: 'succeeded' }));
+		store.save(deployment({ runId: 5, repo: 'other/repo' }));
+
+		assert.deepEqual(
+			store.listOpen('o/r').map((item) => item.runId),
+			[1],
+		);
+		assert.deepEqual(store.openElsewhere('o/r'), [
+			{ repo: 'old/repo', count: 2 },
+			{ repo: 'other/repo', count: 1 },
+		]);
 		store.close();
 	});
 
@@ -176,14 +197,48 @@ describe('migrations', () => {
 		const path = join(tempDir, 'bundled.sqlite');
 
 		const first = openStore(path);
-		assert.deepEqual(first.migrationsApplied, ['2026-12-04-22-00-00-create-deployments.sql']);
+		assert.deepEqual(first.migrationsApplied, [
+			'2026-12-04-22-00-00-create-deployments.sql',
+			'2026-12-05-15-43-50-add-repo-to-deployments.sql',
+		]);
 		first.close();
 
 		const second = openStore(path);
 		assert.deepEqual(second.migrationsApplied, []);
 		second.close();
 
-		assert.deepEqual(appliedNames(path), ['2026-12-04-22-00-00-create-deployments.sql']);
+		assert.deepEqual(appliedNames(path), [
+			'2026-12-04-22-00-00-create-deployments.sql',
+			'2026-12-05-15-43-50-add-repo-to-deployments.sql',
+		]);
+	});
+
+	it('fills in the repo of deployments saved before the repo column existed', () => {
+		const path = join(tempDir, 'backfill.sqlite');
+		const [first] = bundled;
+		assert.ok(first);
+
+		// A database as the previous version of the bot left it: only the first migration applied.
+		const db = new DatabaseSync(path);
+		db.exec('CREATE TABLE migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
+		db.exec(first.sql);
+		db.prepare('INSERT INTO migrations (name, applied_at) VALUES (?, ?)').run(first.name, 't');
+		db.prepare(
+			`INSERT INTO deployments (run_id, run_attempt, environment_id, environment_name, requested_at, reviewers,
+				run_title, run_url, sha, state, created_at, updated_at)
+			VALUES (1, 1, 1, 'production', 't', '[]', 't',
+				'https://github.com/evoactivity/discord-gh-deployment-bot-testing/actions/runs/1', 's', 'waiting', 't', 't')`,
+		).run();
+		db.close();
+
+		const store = openStore(path);
+
+		assert.deepEqual(store.migrationsApplied, ['2026-12-05-15-43-50-add-repo-to-deployments.sql']);
+		assert.equal(
+			store.get({ runId: 1, runAttempt: 1, environmentId: 1 })?.repo,
+			'evoactivity/discord-gh-deployment-bot-testing',
+		);
+		store.close();
 	});
 
 	it('applies files in name order, which is the order they were written', () => {

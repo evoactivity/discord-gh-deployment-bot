@@ -6,6 +6,7 @@ import { createLogger } from '../src/logger.ts';
 import {
 	DEPLOYMENT_STATES,
 	FINAL_STATES,
+	repoText,
 	SUPERSEDED,
 	type DeploymentState,
 	type TrackedDeployment,
@@ -33,6 +34,7 @@ export function sampleDeployments(repo: GitHubRepo, now: Date): TrackedDeploymen
 		decidedBy: null,
 		jobUrl: state === 'waiting' ? null : actionsUrl,
 		messageId: null,
+		repo: repoText(repo),
 		requestedAt: new Date(now.getTime() - 2 * 60 * 60 * 1_000).toISOString(),
 		reviewers: ['octocat', 'release-team'],
 		runConclusion: state === 'expired' ? 'cancelled' : state === 'cancelled' ? SUPERSEDED : null,

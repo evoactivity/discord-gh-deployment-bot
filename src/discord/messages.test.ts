@@ -22,6 +22,7 @@ function deployment(overrides: Partial<TrackedDeployment> = {}): TrackedDeployme
 		decidedBy: null,
 		jobUrl: null,
 		messageId: null,
+		repo: 'emberjs/ember.js',
 		requestedAt: '2026-12-04T21:12:04Z',
 		reviewers: ['evoactivity', 'release-team'],
 		runConclusion: null,

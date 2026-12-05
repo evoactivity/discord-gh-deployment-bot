@@ -299,11 +299,12 @@ When the bot can't start, it logs one `fatal` line listing the problems and exit
 
 Some problems don't stop the bot. It logs them as warnings and keeps going:
 
-| Warning                                                           | What it means                                                                                                  |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `No environment in this repo requires a reviewer yet`             | The bot has nothing to report. It keeps checking, so adding a required reviewer later works without a restart. |
-| `GitHub rate limit reached`, `Few GitHub requests left this hour` | The bot is waiting for the hourly limit to reset.                                                              |
-| `Could not check the repo on GitHub, will try again`              | GitHub couldn't be reached at startup. The bot tries again after one interval.                                 |
+| Warning                                                           | What it means                                                                                                                                 |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `No environment in this repo requires a reviewer yet`             | The bot has nothing to report. It keeps checking, so adding a required reviewer later works without a restart.                                |
+| `GitHub rate limit reached`, `Few GitHub requests left this hour` | The bot is waiting for the hourly limit to reset.                                                                                             |
+| `Could not check the repo on GitHub, will try again`              | GitHub couldn't be reached at startup. The bot tries again after one interval.                                                                |
+| `Ignoring open deployments from a repo the bot no longer watches` | `GITHUB_REPO` changed while deployments from the old repo were still waiting or deploying. The bot leaves their Discord messages as they are. |
 
 ## Development
 
