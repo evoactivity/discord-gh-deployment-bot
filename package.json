@@ -24,7 +24,7 @@
 		"@sapphire/ts-config": "^6.0.0",
 		"@types/node": "^24.13.3",
 		"eslint-config-neon": "^0.5.4",
-		"oxfmt": "^0.78.0",
+		"oxfmt": "^0.81.0",
 		"oxlint": "^1.93.0",
 		"typescript": "~7.0.2"
 	},
