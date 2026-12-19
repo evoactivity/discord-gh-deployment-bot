@@ -16,7 +16,7 @@
 	},
 	"dependencies": {
 		"discord.js": "^14.28.1",
-		"ky": "^2.2.0",
+		"ky": "^2.3.0",
 		"pino": "^10.4.0",
 		"zod": "^4.6.7"
 	},
@@ -24,8 +24,8 @@
 		"@sapphire/ts-config": "^6.0.0",
 		"@types/node": "^24.13.3",
 		"eslint-config-neon": "^0.5.4",
-		"oxfmt": "^0.78.0",
-		"oxlint": "^1.93.0",
+		"oxfmt": "^0.82.0",
+		"oxlint": "^1.97.0",
 		"typescript": "~7.0.2"
 	},
 	"engines": {
